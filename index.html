@@ -1640,8 +1640,8 @@ function onErr(){clearTimeout(slowTimer);histState='error';renderHistory()}
 
 /* ---------- sinkron cloud Supabase (offline dulu, kirim saat ada sinyal) ---------- */
 // Admin boleh mengisi dua baris ini agar anggota tidak perlu mengetik alamat server.
-const SUPABASE_URL='';
-const SUPABASE_KEY='';
+const SUPABASE_URL='https://umlczqjnawavhbddngqr.supabase.co';
+const SUPABASE_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVtbGN6cWpuYXdhdmhiZGRuZ3FyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyODM1MTcsImV4cCI6MjExMTg1OTUxN30.L99q54Do7eKDBMvtd7bHK7VRmfB6ssA6tZF5aUssyLU';
 const jget=(k,d)=>{try{const v=JSON.parse(kv.get(k)||'null');return v==null?d:v}catch(e){return d}};
 let cfg=(SUPABASE_URL&&SUPABASE_KEY)?{url:SUPABASE_URL,key:SUPABASE_KEY,fixed:true}:jget('lh:sb',{url:'',key:''});
 let sess=jget('lh:sess',null);              // {at,rt,exp,uid,email}
