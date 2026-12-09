@@ -1,5 +1,5 @@
 // Report DNA - service worker: aplikasi tetap bisa dibuka tanpa internet.
-const CACHE = 'report-harian-v9';
+const CACHE = 'report-harian-v10';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/logo.png', 'icons/logo-dna-sm.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

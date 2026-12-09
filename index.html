@@ -523,6 +523,19 @@ details.sync-more summary{cursor:pointer;font-size:13px;font-weight:600;color:va
   .tab .n{background:#0F7A3A}.tab .n.warn{background:#E8710A}
 }
 .btn.primary{background:var(--btn-grad)}
+
+/* layar masuk + versi */
+.gate{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));background:linear-gradient(160deg,#084C25 0%,#0F7A3A 55%,#F37A12 135%);overflow:auto}
+.gate[hidden]{display:none}
+.gate-card{width:100%;max-width:380px;background:#FFFFFF;color:#14262B;border-radius:18px;padding:22px 20px;display:flex;flex-direction:column;gap:12px;box-shadow:0 14px 40px rgba(0,0,0,.35)}
+.gate-logo{width:100%;max-width:300px;height:auto;align-self:center}
+.gate-card h1{margin:0;text-align:center;font-size:20px;color:#0A5C2E}
+.gate-card .meta{margin:0;text-align:center;color:#52646A}
+.gate-card .btn{min-height:46px;font-size:16px}
+.gate-err{margin:0;color:#B3261E;font-size:13.5px;font-weight:600;text-align:center}
+.ver,.appver{margin:4px 0 0;text-align:center;font-size:12px;color:#52646A}
+.appver{padding:14px 0 6px}
+body.gated>*:not(#gate):not(#toast){visibility:hidden}
 </style>
 </head>
 <body>
@@ -801,7 +814,28 @@ details.sync-more summary{cursor:pointer;font-size:13px;font-weight:600;color:va
     </div>
     <div class="hist" id="histList"></div>
   </section>
+  <div class="appver" id="appVer"></div>
 </main>
+
+<div class="gate" id="gate" role="dialog" aria-modal="true" aria-label="Masuk" hidden>
+  <form class="gate-card" id="gateForm" autocomplete="on">
+    <img class="gate-logo" src="icons/logo-dna-sm.png?v=7" alt="DNA Mentaya" width="300" height="100">
+    <h1>Report DNA</h1>
+    <p class="meta">Masuk dengan username dan kata sandi dari admin.</p>
+    <label class="fld"><span class="lab">Username</span><input type="text" id="gUser" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="mis. budi"></label>
+    <label class="fld"><span class="lab">Kata sandi</span><input type="password" id="gPass" autocomplete="current-password" placeholder="kata sandi"></label>
+    <details class="sync-more" id="gCfg" hidden><summary>Alamat server</summary>
+      <div class="sync-form" style="margin-top:8px">
+        <label class="fld"><span class="lab">Project URL</span><input type="text" id="gUrl" inputmode="url" autocomplete="off" placeholder="https://xxxx.supabase.co"></label>
+        <label class="fld"><span class="lab">Anon key</span><input type="text" id="gKey" autocomplete="off" placeholder="eyJhbGciOi…"></label>
+      </div>
+    </details>
+    <p class="gate-err" id="gErr" role="alert" hidden></p>
+    <button type="submit" class="btn primary" id="gGo">Masuk</button>
+    <p class="meta">Akun dibuat oleh admin. Belum punya akun? Hubungi admin.</p>
+    <p class="ver" id="gVer"></p>
+  </form>
+</div>
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <div class="overlay" id="overlay" hidden></div>
@@ -1640,8 +1674,8 @@ function onErr(){clearTimeout(slowTimer);histState='error';renderHistory()}
 
 /* ---------- sinkron cloud Supabase (offline dulu, kirim saat ada sinyal) ---------- */
 // Admin boleh mengisi dua baris ini agar anggota tidak perlu mengetik alamat server.
-const SUPABASE_URL='https://umlczqjnawavhbddngqr.supabase.co';
-const SUPABASE_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVtbGN6cWpuYXdhdmhiZGRuZ3FyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyODM1MTcsImV4cCI6MjExMTg1OTUxN30.L99q54Do7eKDBMvtd7bHK7VRmfB6ssA6tZF5aUssyLU';
+const SUPABASE_URL='';
+const SUPABASE_KEY='';
 const jget=(k,d)=>{try{const v=JSON.parse(kv.get(k)||'null');return v==null?d:v}catch(e){return d}};
 let cfg=(SUPABASE_URL&&SUPABASE_KEY)?{url:SUPABASE_URL,key:SUPABASE_KEY,fixed:true}:jget('lh:sb',{url:'',key:''});
 let sess=jget('lh:sess',null);              // {at,rt,exp,uid,email}
@@ -1657,6 +1691,19 @@ const syncOn=()=>!!(store&&store.mode!=='db'&&hasCfg()&&sess);
 const isOnline=()=>navigator.onLine!==false;
 const photoPath=(uid,d,id)=>uid+'/'+d+'/'+id+'.jpg';
 const myName=()=>(profile&&profile.name)||(sess&&sess.email)||'';
+const APP_VERSION='2.0.0', APP_DATE='2026-12-04';
+const LOGIN_DOMAIN='dna-mentaya.com';   // username "budi" masuk sebagai budi@dna-mentaya.com
+const isAdmin=()=>!!(profile&&profile.role==='admin'&&sess);
+const toLoginEmail=u=>{u=String(u||'').trim().toLowerCase();return u.includes('@')?u:u.replace(/\s+/g,'')+'@'+LOGIN_DOMAIN};
+const roleLabel=()=>isAdmin()?'Full akses':'User input';
+function renderGate(){
+  const g=$('#gate');if(!g)return;
+  const need=!sess;g.hidden=!need;document.body.classList.toggle('gated',need);
+  if(!need)return;
+  $('#gCfg').hidden=!!cfg.fixed;
+  if(!cfg.fixed){if(!$('#gUrl').value)$('#gUrl').value=cfg.url||'';if(!$('#gKey').value)$('#gKey').value=cfg.key||'';if(!hasCfg())$('#gCfg').open=true}
+}
+renderGate();
 
 function setSess(j){
   sess={at:j.access_token,rt:j.refresh_token,exp:Date.now()+(Number(j.expires_in)||3600)*1000,uid:j.user.id,email:j.user.email};
@@ -1664,11 +1711,10 @@ function setSess(j){
 }
 function authMsg(j,st){
   const raw=String(j.error_description||j.msg||j.message||j.error||'');const m=raw.toLowerCase();
-  if(m.includes('invalid login')||m.includes('invalid_credentials'))return 'Email atau kata sandi salah.';
-  if(m.includes('already registered')||m.includes('already exists'))return 'Email ini sudah terdaftar. Silakan Masuk.';
-  if(m.includes('not confirmed'))return 'Email belum dikonfirmasi. Buka email dari Supabase, atau minta admin mematikan "Confirm email".';
+  if(m.includes('invalid login')||m.includes('invalid_credentials'))return 'Username atau kata sandi salah.';
+    if(m.includes('not confirmed'))return 'Akun belum aktif. Minta admin mengaktifkannya (centang Auto Confirm User).';
   if(m.includes('password'))return 'Kata sandi minimal 6 karakter.';
-  if(m.includes('email')&&m.includes('invalid'))return 'Format email tidak benar.';
+  if(m.includes('email')&&m.includes('invalid'))return 'Username tidak valid.';
   if(st===429)return 'Terlalu banyak percobaan. Tunggu sebentar.';
   return raw||('Gagal ('+st+')');
 }
@@ -1773,9 +1819,9 @@ async function trySync(manual){
   }
   syncing=false;renderNet();
 }
-async function pullCloud(){
-  if(!syncOn()){toast('Masuk ke akun cloud dulu.');return}
-  if(!isOnline()){toast('Sedang offline. Coba lagi saat ada sinyal.');return}
+async function pullCloud(quiet){
+  if(!syncOn()){if(!quiet)toast('Masuk ke akun cloud dulu.');return}
+  if(!isOnline()){if(!quiet)toast('Sedang offline. Coba lagi saat ada sinyal.');return}
   const btn=$('#syncPull');btn.disabled=true;btn.textContent='Mengambil…';
   try{
     await ready;
@@ -1797,61 +1843,87 @@ async function pullCloud(){
       saveSent();
       await enqueue(()=>store.saveReport(r));n++;
     }
-    toast(n?n+' laporan diambil dari cloud.':'Data di HP ini sudah paling baru.');
-  }catch(e){toast('Gagal mengambil: '+((e&&e.message)||'koneksi'))}
+    if(!quiet)toast(n?n+' laporan diambil dari cloud.':'Data di HP ini sudah paling baru.');
+  }catch(e){if(!quiet)toast('Gagal mengambil: '+((e&&e.message)||'koneksi'))}
   btn.disabled=false;btn.textContent='Ambil dari cloud';
 }
 function blobToDataUrl(b){return new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(f.result);f.onerror=rej;f.readAsDataURL(b)})}
 
-async function doAuth(){
+async function wipeLocal(){
+  await ready;
+  const dropPhotos=r=>{
+    allPhotoIds(r).forEach(id=>{photoCache.delete(id);enqueue(()=>store.deletePhoto(id)).catch(()=>{})});
+    (r.files||[]).forEach(f=>enqueue(()=>store.deletePhoto(fileKey(f.id))).catch(()=>{}));
+  };
+  for(const [d,r] of Array.from(reports.entries())){
+    try{await enqueue(()=>store.deleteReport(d));dropPhotos(r)}catch(e){}
+    reports.delete(d);
+  }
+  drafts.forEach(r=>{try{dropPhotos(r)}catch(e){}});
+  drafts.clear();persistDrafts();
+  outbox={};saveOutbox();sentPhotos=new Set();saveSent();lastSync=0;kv.del('lh:lastSync');
+  try{loadDate(todayStr())}catch(e){}
+  renderHistory();
+}
+async function doLogin(e){
+  if(e)e.preventDefault();
+  const err=$('#gErr'), say=m=>{err.textContent=m||'';err.hidden=!m};
+  say('');
   if(!cfg.fixed){
-    const url=$('#cfgUrl').value.trim(), key=$('#cfgKey').value.trim();
-    if(!/^https:\/\/[^\s/]+/.test(url)){toast('Isi Project URL (https://….supabase.co).');$('#cfgBox').open=true;$('#cfgUrl').focus();return}
-    if(key.length<20){toast('Isi anon key dari Supabase.');$('#cfgBox').open=true;$('#cfgKey').focus();return}
+    const url=$('#gUrl').value.trim(), key=$('#gKey').value.trim();
+    if(!/^https:\/\/[^\s/]+/.test(url)){say('Isi Project URL (https://….supabase.co).');$('#gCfg').open=true;return}
+    if(key.length<20){say('Isi anon key dari Supabase.');$('#gCfg').open=true;return}
     cfg={url,key};kv.set('lh:sb',JSON.stringify(cfg));
   }
-  const email=$('#authEmail').value.trim(), pass=$('#authPass').value, name=$('#authName').value.trim();
-  if(!email){toast('Isi email.');$('#authEmail').focus();return}
-  if(pass.length<6){toast('Kata sandi minimal 6 karakter.');$('#authPass').focus();return}
-  if(signupMode&&!name){toast('Isi nama lengkap.');$('#authName').focus();return}
-  if(!isOnline()){toast('Perlu internet untuk masuk pertama kali.');return}
-  const btn=$('#authGo');btn.disabled=true;btn.textContent=signupMode?'Mendaftar…':'Masuk…';
+  const user=$('#gUser').value.trim(), pass=$('#gPass').value;
+  if(!user){say('Isi username.');$('#gUser').focus();return}
+  if(!pass){say('Isi kata sandi.');$('#gPass').focus();return}
+  if(!isOnline()){say('Perlu internet untuk masuk (sekali di setiap HP).');return}
+  const btn=$('#gGo');btn.disabled=true;btn.textContent='Masuk…';
   try{
-    let j;
-    if(signupMode){
-      j=await authFetch('signup',{email,password:pass,data:{name}});
-      if(!j.access_token){toast('Pendaftaran berhasil. Buka email konfirmasi dari Supabase, lalu Masuk.');setSignup(false);return}
-    }else j=await authFetch('token?grant_type=password',{email,password:pass});
+    const j=await authFetch('token?grant_type=password',{email:toLoginEmail(user),password:pass});
+    const prev=kv.get('lh:lastUid');
+    if(prev&&prev!==j.user.id){                            // HP dipakai orang lain: bersihkan data akun sebelumnya
+      const pend=Object.keys(outbox).length;
+      if(pend&&!loginArm){loginArm=true;say('HP ini masih menyimpan '+pend+' laporan akun sebelumnya yang belum terkirim. Tekan Masuk sekali lagi untuk tetap lanjut (laporan itu akan dihapus dari HP ini).');return}
+      await wipeLocal();
+    }
     setSess(j);
-    profile={name:(j.user&&j.user.user_metadata&&j.user.user_metadata.name)||name||email.split('@')[0],role:'anggota'};
+    profile={name:(j.user&&j.user.user_metadata&&j.user.user_metadata.name)||user,role:'anggota'};
     kv.set('lh:prof',JSON.stringify(profile));
     await loadProfile();
-    if(kv.get('lh:lastUid')!==sess.uid){
-      kv.set('lh:lastUid',sess.uid);sentPhotos=new Set();saveSent();
-      const now=Date.now();reports.forEach((r,d)=>{if(!outbox[d])outbox[d]={op:'save',at:now}});saveOutbox();
-    }
-    $('#authPass').value='';
-    toast('Masuk sebagai '+myName()+'.');
-    renderNet();await trySync();checkMsgs(true);
-  }catch(e){toast((e&&e.message)||'Gagal masuk')}
-  finally{btn.disabled=false;btn.textContent=signupMode?'Daftar':'Masuk'}
+    if(!prev){const now=Date.now();reports.forEach((r,d)=>{if(!outbox[d])outbox[d]={op:'save',at:now}});saveOutbox()}
+    kv.set('lh:lastUid',sess.uid);
+    $('#gPass').value='';
+    renderNet();goView('tulis');
+    toast('Masuk sebagai '+myName()+' ('+roleLabel()+').');
+    await pullCloud(true);await trySync();checkMsgs(true);
+  }catch(ex){say((ex&&ex.message)||'Gagal masuk')}
+  finally{btn.disabled=false;btn.textContent='Masuk'}
+}
+let logoutArm=0, loginArm=false;
+async function doLogout(){
+  if(sess&&Object.keys(outbox).length&&isOnline())await trySync();
+  const left=Object.keys(outbox).length;
+  if(left&&Date.now()>logoutArm){
+    logoutArm=Date.now()+6000;
+    toast('Ada '+left+' laporan belum terkirim. Ketuk Keluar lagi dalam 6 detik untuk tetap keluar (laporan itu akan hilang dari HP ini).');
+    return;
+  }
+  logout(false);
+  await wipeLocal();
 }
 function logout(silent){
   if(sess&&!silent){fetch(base()+'/auth/v1/logout',{method:'POST',headers:{apikey:cfg.key,Authorization:'Bearer '+sess.at}}).catch(()=>{})}
   sess=null;profile=null;kv.del('lh:sess');kv.del('lh:prof');setMsgBadge(0);
-  if(!silent)toast('Keluar dari akun cloud. Laporan tetap tersimpan di HP ini.');
+  if(!silent)toast('Anda sudah keluar.');
   renderNet();
-}
-function setSignup(on){
-  signupMode=on;$('#nameFld').hidden=!on;
-  $('#authGo').textContent=on?'Daftar':'Masuk';
-  $('#authSwitch').textContent=on?'Sudah punya akun? Masuk':'Belum punya akun? Daftar';
-  $('#authPass').autocomplete=on?'new-password':'current-password';
 }
 function renderNet(){
   const chip=$('#netChip'), card=$('#syncCard');
   if(!store||store.mode==='db'){chip.hidden=true;card.hidden=true;return}
   card.hidden=false;
+  renderGate();
   const on=isOnline(), pend=Object.keys(outbox).length, ok=syncOn();
   chip.hidden=false;
   chip.className='hchip net'+(on?'':' off')+(syncing?' busy':'');
@@ -1859,12 +1931,13 @@ function renderNet(){
   const b=$('#netBadge');b.textContent=on?'Online':'Offline';b.className='netb'+(on?'':' off');
   $('#cfgBox').hidden=!!cfg.fixed||!!sess;
   if(!hasCfg())$('#cfgBox').open=true;
-  $('#authForm').hidden=!!sess;$('#authBtns').hidden=!!sess;$('#userBtns').hidden=!sess;
+  $('#authForm').hidden=true;$('#authBtns').hidden=true;$('#userBtns').hidden=!sess;
+  $('#teamDl').hidden=!isAdmin();$('#teamCopy').hidden=!isAdmin();$('#insNew').hidden=!isAdmin();
   $('#teamBtn').hidden=!sess;$('#teamTab').hidden=!sess;$('#msgTab').hidden=!sess;
   let t;
-  if(!sess)t='Aplikasi tetap bisa dipakai tanpa internet. Masuk ke akun cloud agar laporan tersimpan di server, bisa dilihat rekan tim, dan bisa dibuka di HP lain.';
+  if(!sess)t='Masuk dulu untuk memakai aplikasi.';
   else{
-    const who='Masuk sebagai '+myName()+''+'. ';
+    const who='Masuk sebagai '+myName()+' ('+roleLabel()+'). ';
     if(syncErr)t=who+'Belum terkirim: '+syncErr;
     else if(syncing)t=who+'Mengirim laporan ke cloud…';
     else if(pend)t=who+pend+' laporan menunggu dikirim'+(on?'.':' — otomatis terkirim saat ada sinyal.');
@@ -1955,9 +2028,10 @@ function threadEl(ownerId,date,list,reload){
     const mine=sess&&c.author_id===sess.uid;
     const row=el('div','cm'+(mine?' me':'')), h=el('div','cm-h');
     h.append(el('b',null,c.author_name||'(tanpa nama)'),el('span','meta',fmtWhen(c.created_at)));
-    if(mine){const x=el('button','link','Hapus');x.type='button';x.addEventListener('click',async()=>{try{await api('DELETE','/rest/v1/comments?id=eq.'+c.id);await reload()}catch(e){toast('Gagal menghapus.')}});h.appendChild(x)}
+    if(mine||isAdmin()){const x=el('button','link','Hapus');x.type='button';x.addEventListener('click',async()=>{try{await api('DELETE','/rest/v1/comments?id=eq.'+c.id);await reload()}catch(e){toast('Gagal menghapus.')}});h.appendChild(x)}
     row.append(h,el('p',null,c.body));wrap.appendChild(row);
   });
+  if(!(isAdmin()||(sess&&ownerId===sess.uid)))return wrap;
   const f=el('div','cm-new'), ta=document.createElement('textarea');
   ta.rows=2;ta.maxLength=2000;ta.placeholder=list.length?'Balas…':'Tulis koreksi untuk laporan ini…';
   const send=el('button','btn sm primary','Kirim');send.type='button';
@@ -2002,7 +2076,7 @@ function msgCard(title,node){const c=el('div','card section');if(title)c.appendC
 async function renderMsgs(){
   const box=$('#msgBody');if(!box)return;
   box.textContent='';
-  $('#insNew').hidden=!sess;
+  $('#insNew').hidden=!isAdmin();
   if(!sess){box.appendChild(el('div','empty','Masuk ke akun cloud dulu di menu Riwayat → Sinkron cloud.'));return}
   if(!isOnline()){box.appendChild(el('div','empty','Sedang offline. Pesan butuh internet.'));return}
   box.appendChild(el('p','meta','Memuat pesan…'));
@@ -2069,8 +2143,8 @@ async function renderMsgs(){
   });
   box.appendChild(c2);
 
-  // 3. instruksi yang saya kirim
-  const sent=ins.filter(i=>i.from_id===me);
+  // 3. instruksi yang saya kirim (hanya Full akses)
+  const sent=isAdmin()?ins.filter(i=>i.from_id===me):[];
   const c3=msgCard('Instruksi yang saya kirim'+(sent.length?' ('+sent.length+')':''));
   if(!sent.length)c3.appendChild(el('div','empty','Belum ada instruksi terkirim.'));
   sent.forEach(i=>{
@@ -2093,7 +2167,7 @@ async function renderMsgs(){
     if(who.length)card.appendChild(el('p','pl','Sudah selesai: '+who.join(', ')));
     c3.appendChild(card);
   });
-  box.appendChild(c3);
+  if(isAdmin())box.appendChild(c3);
 
   kv.set(seenKey(),String(Date.now()));setMsgBadge(0);
 }
@@ -2350,17 +2424,15 @@ function initTeamUI(){
 
 function initSyncUI(){
   if(!cfg.fixed){$('#cfgUrl').value=cfg.url||'';$('#cfgKey').value=cfg.key||''}
-  setSignup(false);
-  $('#authGo').addEventListener('click',doAuth);
-  $('#authForm').addEventListener('submit',e=>{e.preventDefault();doAuth()});
-  $('#authPass').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();doAuth()}});
-  $('#authSwitch').addEventListener('click',()=>setSignup(!signupMode));
+  $('#gateForm').addEventListener('submit',doLogin);
+  $('#gVer').textContent='Versi '+APP_VERSION+' ('+APP_DATE+')';
+  $('#appVer').textContent='Report DNA · versi '+APP_VERSION+' ('+APP_DATE+')';
   $('#syncNow').addEventListener('click',()=>trySync(true));
   $('#syncPull').addEventListener('click',pullCloud);
   $('#teamBtn').addEventListener('click',()=>openTeam());
   $('#insSend').addEventListener('click',sendInstruction);
   initTeamUI();
-  $('#logoutBtn').addEventListener('click',()=>logout(false));
+  $('#logoutBtn').addEventListener('click',doLogout);
   window.addEventListener('online',()=>{renderNet();trySync();checkMsgs()});
   window.addEventListener('offline',renderNet);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(Object.keys(outbox).length)trySync();checkMsgs()}});
